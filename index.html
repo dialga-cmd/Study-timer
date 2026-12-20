@@ -1,0 +1,472 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudyFlow - Study Timer</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f5fb;
+    color: #222;
+    padding: 25px;
+}
+
+.container {
+    max-width: 850px;
+    margin: auto;
+}
+
+header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+header h1 {
+    font-size: 30px;
+    color: #5145cd;
+    margin-bottom: 8px;
+}
+
+header p {
+    color: #777;
+}
+
+.progress-box {
+    background: white;
+    padding: 20px;
+    border-radius: 15px;
+    margin-bottom: 25px;
+}
+
+.progress-top {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    font-weight: bold;
+}
+
+.progress-bar {
+    height: 10px;
+    background: #eee;
+    border-radius: 20px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    width: 0%;
+    background: #6558dc;
+    transition: .3s;
+}
+
+.subjects {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 18px;
+}
+
+.subject-card {
+    background: white;
+    border-radius: 15px;
+    padding: 22px;
+    border: 2px solid transparent;
+    transition: .2s;
+}
+
+.subject-card.active {
+    border-color: #6558dc;
+}
+
+.subject-card h3 {
+    font-size: 20px;
+    margin-bottom: 8px;
+}
+
+.subject-card p {
+    color: #777;
+    font-size: 14px;
+    margin-bottom: 15px;
+}
+
+.timer {
+    font-size: 32px;
+    font-weight: bold;
+    color: #5145cd;
+    margin: 15px 0;
+    text-align: center;
+}
+
+.status {
+    font-size: 13px;
+    margin-bottom: 12px;
+    color: #777;
+}
+
+button {
+    border: none;
+    padding: 10px 15px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.start-btn {
+    background: #6558dc;
+    color: white;
+    width: 100%;
+}
+
+.start-btn:hover {
+    background: #4c40b5;
+}
+
+.reset-btn {
+    background: #eee;
+    margin-top: 8px;
+    width: 100%;
+}
+
+.add-section {
+    background: white;
+    margin-top: 25px;
+    padding: 22px;
+    border-radius: 15px;
+}
+
+.add-section h2 {
+    margin-bottom: 15px;
+    font-size: 19px;
+}
+
+input {
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    width: 100%;
+    margin-bottom: 12px;
+    outline-color: #6558dc;
+}
+
+.add-btn {
+    background: #222;
+    color: white;
+    width: 100%;
+}
+
+.completed {
+    color: #159b61 !important;
+}
+
+.delete-btn {
+    background: #ffecec;
+    color: #d33;
+    margin-top: 8px;
+    width: 100%;
+}
+
+@media(max-width: 600px) {
+    .subjects {
+        grid-template-columns: 1fr;
+    }
+
+    body {
+        padding: 15px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+    <h1>StudyFlow 📚</h1>
+    <p>Focus on one subject at a time. Complete your daily goals!</p>
+</header>
+
+<div class="progress-box">
+    <div class="progress-top">
+        <span>Today's Progress</span>
+        <span id="progressText">0 / 0 Completed</span>
+    </div>
+
+    <div class="progress-bar">
+        <div class="progress-fill" id="progressFill"></div>
+    </div>
+</div>
+
+<div class="subjects" id="subjectList"></div>
+
+<div class="add-section">
+    <h2>+ Add New Subject</h2>
+
+    <input type="text" id="subjectName"
+           placeholder="Enter subject name">
+
+    <input type="number" id="subjectTime"
+           placeholder="Study duration (minutes)"
+           min="1">
+
+    <button class="add-btn" onclick="addSubject()">
+        Add Subject
+    </button>
+</div>
+
+</div>
+
+<script>
+
+// Load saved subjects
+let subjects = JSON.parse(
+    localStorage.getItem("studySubjects")
+) || [
+    { id: 1, name: "Mathematics", duration: 60, remaining: 3600, completed: false },
+    { id: 2, name: "Physics", duration: 45, remaining: 2700, completed: false },
+    { id: 3, name: "Chemistry", duration: 40, remaining: 2400, completed: false },
+    { id: 4, name: "English", duration: 30, remaining: 1800, completed: false }
+];
+
+let activeId = null;
+let interval = null;
+let lastTick = Date.now();
+
+function saveData() {
+    localStorage.setItem(
+        "studySubjects",
+        JSON.stringify(subjects)
+    );
+}
+
+function renderSubjects() {
+
+    const list = document.getElementById("subjectList");
+    list.innerHTML = "";
+
+    subjects.forEach(subject => {
+
+        const card = document.createElement("div");
+        card.className = "subject-card";
+
+        if (activeId === subject.id) {
+            card.classList.add("active");
+        }
+
+        const minutes = Math.floor(subject.remaining / 60);
+        const seconds = subject.remaining % 60;
+
+        const time = String(minutes).padStart(2, "0")
+                   + ":" +
+                   String(seconds).padStart(2, "0");
+
+        card.innerHTML = `
+            <h3>${escapeHTML(subject.name)}</h3>
+
+            <p>Target: ${subject.duration} minutes</p>
+
+            <div class="timer">${time}</div>
+
+            <div class="status ${
+                subject.completed ? "completed" : ""
+            }">
+                ${subject.completed
+                    ? "✓ Completed"
+                    : activeId === subject.id
+                    ? "● Timer Running"
+                    : "Not Started"}
+            </div>
+
+            <button class="start-btn"
+                ${subject.completed ? "disabled" : ""}
+                onclick="toggleTimer(${subject.id})">
+
+                ${activeId === subject.id
+                    ? "Pause"
+                    : subject.remaining < subject.duration * 60
+                    ? "Resume"
+                    : "Start Study"}
+            </button>
+
+            <button class="reset-btn"
+                onclick="resetTimer(${subject.id})">
+                Reset Timer
+            </button>
+
+            <button class="delete-btn"
+                onclick="deleteSubject(${subject.id})">
+                Delete Subject
+            </button>
+        `;
+
+        list.appendChild(card);
+    });
+
+    updateProgress();
+}
+
+function escapeHTML(str) {
+    return String(str).replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[char]);
+}
+
+function toggleTimer(id) {
+
+    if (activeId === id) {
+        stopTimer();
+        return;
+    }
+
+    stopTimer();
+
+    const subject = subjects.find(s => s.id === id);
+
+    if (!subject || subject.completed) return;
+
+    activeId = id;
+    lastTick = Date.now();
+
+    interval = setInterval(() => {
+
+        const now = Date.now();
+
+        const elapsed = Math.floor(
+            (now - lastTick) / 1000
+        );
+
+        if (elapsed < 1) return;
+
+        lastTick += elapsed * 1000;
+
+        subject.remaining = Math.max(
+            0,
+            subject.remaining - elapsed
+        );
+
+        if (subject.remaining <= 0) {
+
+            subject.remaining = 0;
+            subject.completed = true;
+
+            stopTimer();
+
+            alert("🎉 " + subject.name +
+                  " study session completed!");
+
+        }
+
+        saveData();
+        renderSubjects();
+
+    }, 250);
+
+    renderSubjects();
+}
+
+function stopTimer() {
+
+    clearInterval(interval);
+    interval = null;
+    activeId = null;
+
+    saveData();
+    renderSubjects();
+}
+
+function resetTimer(id) {
+
+    if (activeId === id) {
+        stopTimer();
+    }
+
+    const subject = subjects.find(s => s.id === id);
+
+    if (!subject) return;
+
+    subject.remaining = subject.duration * 60;
+    subject.completed = false;
+
+    saveData();
+    renderSubjects();
+}
+
+function addSubject() {
+
+    const name = document.getElementById("subjectName")
+        .value.trim();
+
+    const duration = Number(
+        document.getElementById("subjectTime").value
+    );
+
+    if (!name || !Number.isInteger(duration) || duration <= 0) {
+        alert("Please enter a valid subject and duration.");
+        return;
+    }
+
+    subjects.push({
+        id: Date.now(),
+        name: name,
+        duration: duration,
+        remaining: duration * 60,
+        completed: false
+    });
+
+    document.getElementById("subjectName").value = "";
+    document.getElementById("subjectTime").value = "";
+
+    saveData();
+    renderSubjects();
+}
+
+function deleteSubject(id) {
+
+    if (activeId === id) {
+        stopTimer();
+    }
+
+    subjects = subjects.filter(s => s.id !== id);
+
+    saveData();
+    renderSubjects();
+}
+
+function updateProgress() {
+
+    const total = subjects.length;
+
+    const completed = subjects.filter(
+        s => s.completed
+    ).length;
+
+    const percentage = total === 0
+        ? 0
+        : (completed / total) * 100;
+
+    document.getElementById("progressText").textContent =
+        completed + " / " + total + " Completed";
+
+    document.getElementById("progressFill").style.width =
+        percentage + "%";
+}
+
+renderSubjects();
+
+</script>
+
+</body>
+</html>
